@@ -1,7 +1,7 @@
 // Paste your values from Supabase → Project Settings → API
 // The anon key is safe to be public: the database rules (setup.sql) limit what it can do.
-window.SUPABASE_URL = "https://YOUR-PROJECT.supabase.co";
-window.SUPABASE_ANON_KEY = "YOUR-ANON-PUBLIC-KEY";
+window.SUPABASE_URL = "https://gwkwiqhpwcfemyldcpmk.supabase.co";
+window.SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd3a3dpcWhwd2NmZW15bGRjcG1rIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc0ODIyNTcsImV4cCI6MjExMzA1ODI1N30.c4-n9fIPdG74zBePicx-XY-TDrAXEw4EJCH63xl35RM";
 window.db = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
 
 // Edit these lists to change the form options
