@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Submit your resume</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css"></head><body><main>
+<h1>Submit your resume</h1><p class="sub">Upload your resume and tell us what kind of job you want. Takes about 2 minutes.</p>
+<form id="f">
+<fieldset><legend>About you</legend><div class="grid">
+<div><label>Full name *</label><input name="name" required></div>
+<div><label>Email *</label><input name="email" type="email" required></div>
+<div><label>Phone / WhatsApp</label><input name="phone" type="tel"></div>
+<div><label>LinkedIn URL</label><input name="linkedin" type="url" placeholder="https://"></div>
+<div><label>College</label><input name="college"></div>
+<div><label>Degree & branch</label><input name="degree" placeholder="B.Tech CSE"></div>
+<div><label>Graduation year</label><input name="grad_year" type="number" min="2015" max="2035"></div>
+<div><label>CGPA / percentage</label><input name="cgpa"></div></div></fieldset>
+<fieldset><legend>Job preferences</legend>
+<label>Roles you want (pick all that apply) *</label><div class="chips" id="roles"></div>
+<label>Preferred locations *</label><div class="chips" id="locations"></div>
+<label>Job type *</label><div class="chips" id="types"></div>
+<label>Work mode</label><div class="chips" id="modes"></div>
+<div class="grid"><div><label>Expected salary / stipend</label><input name="expected_ctc" placeholder="e.g. 4 LPA or 15k/month"></div>
+<div><label>Experience</label><select name="experience"><option>Fresher</option><option>Less than 1 year</option><option>1–2 years</option><option>2+ years</option></select></div></div>
+<label>Key skills</label><textarea name="skills" rows="2" placeholder="Python, SQL, Power BI, Excel, scikit-learn"></textarea></fieldset>
+<fieldset><legend>Resume</legend><input type="file" name="resume" accept=".pdf,.doc,.docx" required><p class="sub" style="margin:6px 0 0">PDF or Word, up to 5 MB.</p></fieldset>
+<button id="go">Submit application</button><div id="msg" class="msg" role="status"></div>
+</form></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const O=window.OPTIONS,$=id=>document.getElementById(id);
+for(const [k,id] of [["roles","roles"],["locations","locations"],["types","types"],["modes","modes"]])
+  $(id).innerHTML=O[k].map(v=>`<label class="chip"><input type="checkbox" name="${id}" value="${v}"><span>${v}</span></label>`).join("");
+const picked=n=>[...document.querySelectorAll(`input[name=${n}]:checked`)].map(i=>i.value);
+$("f").addEventListener("submit",async e=>{
+  e.preventDefault();const m=$("msg"),b=$("go"),f=e.target;m.className="msg";
+  const roles=picked("roles"),locations=picked("locations"),types=picked("types");
+  if(!roles.length||!locations.length||!types.length){m.textContent="Pick at least one role, one location and one job type.";m.classList.add("err");return}
+  const file=f.resume.files[0];
+  if(file.size>5*1024*1024){m.textContent="Resume is over 5 MB. Compress it and try again.";m.classList.add("err");return}
+  b.disabled=true;m.textContent="Uploading…";
+  try{
+    const ext=file.name.split(".").pop().toLowerCase(),path=`${crypto.randomUUID()}.${ext}`;
+    let r=await db.storage.from("resumes").upload(path,file,{contentType:file.type});if(r.error)throw r.error;
+    const v=n=>f[n].value.trim();
+    r=await db.from("applications").insert({name:v("name"),email:v("email"),phone:v("phone"),linkedin:v("linkedin"),college:v("college"),degree:v("degree"),
+      grad_year:v("grad_year")||null,cgpa:v("cgpa"),roles,locations,job_types:types,work_modes:picked("modes"),skills:v("skills"),
+      experience:f.experience.value,expected_ctc:v("expected_ctc"),resume_path:path});
+    if(r.error)throw r.error;
+    f.reset();m.textContent="Submitted. Thank you, we'll be in touch.";m.classList.add("ok");
+  }catch(x){m.textContent="Could not submit: "+(x.message||"try again");m.classList.add("err")}
+  b.disabled=false;
+});
+</script></body></html>

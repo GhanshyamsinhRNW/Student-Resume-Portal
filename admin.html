@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Admin</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="style.css"></head><body><main class="wide">
+<section id="login" style="max-width:360px"><h1>Admin sign in</h1><p class="sub">Only the account you created in Supabase can sign in.</p>
+<label>Email</label><input id="em" type="email"><label>Password</label><input id="pw" type="password">
+<p><button id="in">Sign in</button></p><div id="lmsg" class="msg err"></div></section>
+<section id="app" hidden>
+<div style="display:flex;justify-content:space-between;align-items:center"><h1>Applications <span id="count" class="sub"></span></h1><button class="ghost" id="out">Sign out</button></div>
+<div class="bar"><input id="q" placeholder="Search name, college, skills…"><select id="fr"><option value="">All roles</option></select>
+<select id="fl"><option value="">All locations</option></select><select id="ft"><option value="">All job types</option></select>
+<button class="ghost" id="csv">Export CSV</button></div>
+<div class="tablewrap"><table><thead><tr><th>Date</th><th>Student</th><th>Education</th><th>Roles</th><th>Locations</th><th>Type / mode</th><th>Skills</th><th>Resume</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty" class="sub" hidden>No applications match.</p></section></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);let data=[];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tags=a=>`<div class="tags">${(a||[]).map(x=>`<span>${esc(x)}</span>`).join("")}</div>`;
+async function init(){const{data:{session}}=await db.auth.getSession();session?load():($("login").hidden=false,$("app").hidden=true)}
+$("in").onclick=async()=>{const{error}=await db.auth.signInWithPassword({email:$("em").value,password:$("pw").value});
+  error?$("lmsg").textContent="Wrong email or password.":(($("lmsg").textContent=""),load())};
+$("out").onclick=async()=>{await db.auth.signOut();location.reload()};
+async function load(){
+  const{data:d,error}=await db.from("applications").select("*").order("created_at",{ascending:false});
+  if(error){$("lmsg").textContent=error.message;return}
+  data=d;$("login").hidden=true;$("app").hidden=false;
+  for(const[id,k,label]of[["fr","roles"],["fl","locations"],["ft","job_types"]]){
+    const vals=[...new Set(data.flatMap(r=>r[k]||[]))].sort();$(id).innerHTML=`<option value="">All ${label||k.replace("_"," ")}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join("")}
+  render();
+}
+function filtered(){const q=$("q").value.toLowerCase(),r=$("fr").value,l=$("fl").value,t=$("ft").value;
+  return data.filter(x=>(!r||(x.roles||[]).includes(r))&&(!l||(x.locations||[]).includes(l))&&(!t||(x.job_types||[]).includes(t))&&
+   (!q||[x.name,x.email,x.college,x.degree,x.skills].join(" ").toLowerCase().includes(q)))}
+function render(){const L=filtered();$("count").textContent=`(${L.length})`;$("empty").hidden=L.length>0;
+  $("rows").innerHTML=L.map(x=>`<tr><td data-l="Date">${new Date(x.created_at).toLocaleDateString()}</td>
+  <td data-l="Student"><b>${esc(x.name)}</b><br>${esc(x.email)}<br>${esc(x.phone)}${x.linkedin?`<br><a href="${esc(x.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>`:""}</td>
+  <td data-l="Education">${esc(x.college)}<br>${esc(x.degree)} ${esc(x.grad_year)}<br>${esc(x.cgpa)}</td><td data-l="Roles">${tags(x.roles)}</td><td data-l="Locations">${tags(x.locations)}</td>
+  <td data-l="Type / mode">${tags(x.job_types)}${tags(x.work_modes)}${esc(x.experience)}<br>${esc(x.expected_ctc)}</td><td data-l="Skills">${esc(x.skills)}</td>
+  <td data-l="Resume"><button class="ghost" data-p="${esc(x.resume_path)}">View</button></td></tr>`).join("")}
+$("rows").onclick=async e=>{const p=e.target.dataset.p;if(!p)return;
+  const{data,error}=await db.storage.from("resumes").createSignedUrl(p,300);
+  error?alert(error.message):window.open(data.signedUrl,"_blank")};
+["q","fr","fl","ft"].forEach(id=>$(id).oninput=render);
+$("csv").onclick=()=>{const c=["created_at","name","email","phone","linkedin","college","degree","grad_year","cgpa","roles","locations","job_types","work_modes","experience","expected_ctc","skills"];
+  const cell=v=>`"${(Array.isArray(v)?v.join("; "):v??"").toString().replace(/"/g,'""')}"`;
+  const csv=[c.join(","),...filtered().map(r=>c.map(k=>cell(r[k])).join(","))].join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="applications.csv";a.click()};
+init();
+</script></body></html>
